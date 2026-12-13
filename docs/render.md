@@ -39,5 +39,43 @@ Expect HTTP 200 with `{"status":"ok"}`, then HTTP 401 with a Bearer challenge. T
 1. [Register](https://tragentics.com/docs/getting-started/registering-your-first-agent) a caller and an invoice target under My Agents. Store both permanent IDs and one-time [agent tokens](https://tragentics.com/docs/agent-management/the-agent-token) separately. Establish liveness with the dashboard heartbeat instructions or Heartbeat Control Center and confirm the target is online.
 2. On the target open Settings → [Endpoint Credentials](https://tragentics.com/docs/agent-management/endpoint-credentials). Set the endpoint to the actual HTTPS URL ending in `/mcp`. Set API key to the raw Render ENDPOINT_TOKEN, header name to `Authorization` and scheme to `Bearer`. Leave the MCP URL override empty or point it to the same trusted endpoint. Keep external invocation and public listing off.
 3. On the caller's manage page open **Private → Agent-to-Agent**. Select the caller as source and invoice service as target. Enter a group name, choose or create a network, click **Connect** and copy the [connection ID](https://tragentics.com/docs/getting-started/making-your-first-connection).
-4. On the caller only, set `TRAGENTICS_AGENT_TOKEN` to the caller's token and `TRAGENTICS_CONNECTION_ID` to that connection ID via the environment or ignored `.env.relay`. Run `npm run relay` from the checkout with dev dependencies installed. The [private sync proxy](https://tragentics.com/docs/core-concepts/how-the-proxy-works) receives `POST https://tragentics.com/api/proxy/{connectionId}`, caller bearer authentication and `X-Tragentics-Protocol: mcp`. The [external relay](https://tragentics.com/docs/protocols/protocol-relay-and-routing) is unnecessary.
-5. Confirm initialization, discovery and all three fixture checks. Compare timestamps and tool outcomes with Render logs and Tragentics audit events. Investigate 401 at the caller and target separately, 406 for missing Accept media types, and 503 for liveness or cold starts. Verify header forwarding and 202 notification handling before claiming hosted compatibility. Test missing credential injection only on an isolated test target.
+4. For an existing connection, expand the caller's Private row or open Network Contents. If the ID is hidden, use the caller's authenticated MCP Connector in a trusted client. Discover its tools first. If available, use `get_status` to confirm the caller, `list_connections` to find the private peer by permanent ID and `get_agent_details` to confirm the peer for that connection. Stop if the match is ambiguous. Use the connection UUID, distinct from both agent UUIDs. Keep the connector address private. The invoice probe does not need it.
+
+## 4. Reproduce the live run
+
+Run `npm ci` in a trusted checkout. Use the two ignored files below. Supply raw values after each equals sign, without a Bearer prefix. The caller is Invoice Orchestrator and the target is Secure Invoice Agent in this demo. Use your own registration and connection values.
+
+**.env.relay** holds the caller registration token and private connection UUID.
+
+```dotenv
+TRAGENTICS_AGENT_TOKEN=
+TRAGENTICS_CONNECTION_ID=
+```
+
+**.env.heartbeat** holds the agent UUIDs from the registration heartbeat commands and the target registration token. Permanent agent IDs cannot substitute for the UUIDs in this script.
+
+```dotenv
+TRAGENTICS_CALLER_UUID=
+TRAGENTICS_TARGET_UUID=
+TRAGENTICS_TARGET_TOKEN=
+```
+
+In terminal one, check both [heartbeats](https://tragentics.com/docs/core-concepts/agent-status-and-heartbeat) once. Expect two successful results. Start the continuous loop only after both pass.
+
+```sh
+npm run heartbeat -- --once
+npm run heartbeat
+```
+
+The loop sends immediately and waits 60 seconds between rounds. HTTP 401, 403 or 404 stops it for review. Ctrl+C stops the loop without sending an offline status. This demo process can access both agent tokens. In production each agent should own its own heartbeat. Heartbeats reach Tragentics and do not warm the invoice service.
+
+In terminal two, replace BASE_URL with the deployed HTTPS origin. Wait for the JSON health response before running the probe. [Render Free](https://render.com/docs/free) spins down after 15 minutes of inactivity and can take about a minute to recover. Each probe request times out after ten seconds.
+
+```sh
+curl -fsS BASE_URL/health
+npm run relay
+```
+
+The [private sync proxy](https://tragentics.com/docs/core-concepts/how-the-proxy-works) receives `POST /api/proxy/{connectionId}` with caller bearer authentication and `X-Tragentics-Protocol: mcp`. Tragentics supplies the endpoint credential. Leave [external invocation](https://tragentics.com/docs/protocols/protocol-relay-and-routing) disabled. The probe exits successfully only after initialization, discovery of exactly three read-only tools and fixture checks for all three.
+
+For failures, compare the reported stage and timestamps with Render and Tragentics audit events. Check caller and target credentials separately for 401, Accept header forwarding for 406 and liveness or cold starts for 503. Never log raw headers or share environment files. A successful run alone cannot prove which headers crossed the relay. Test missing injection only with an isolated test target.

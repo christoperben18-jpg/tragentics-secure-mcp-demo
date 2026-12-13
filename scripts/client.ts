@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { z } from "zod";
 import { endpointToken } from "../src/config.js";
+import { agentToken } from "./agents.js";
 
 export type Target = { url: URL; headers: Record<string, string> };
 export function local(env: NodeJS.ProcessEnv): Target {
@@ -32,10 +33,7 @@ export function relay(env: NodeJS.ProcessEnv, external = false): Target {
     .string()
     .regex(/^[a-zA-Z0-9_-]+$/)
     .parse(env.TRAGENTICS_CONNECTION_ID);
-  const token = z
-    .string()
-    .regex(/^tk_[A-Za-z0-9_-]+$/)
-    .parse(env.TRAGENTICS_AGENT_TOKEN);
+  const token = agentToken.parse(env.TRAGENTICS_AGENT_TOKEN);
   return {
     url: new URL(base + "proxy/" + id),
     headers: {
@@ -124,6 +122,7 @@ export async function run(resolve: () => Target) {
   try {
     await verify(resolve(), (name) => {
       stage = name;
+      console.log(`Checking ${stage}...`);
     });
     console.log(
       "Initialization, discovery and all three fixture checks passed.",

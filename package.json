@@ -14,6 +14,7 @@
     "lint": "eslint src scripts tests",
     "test": "vitest run",
     "demo": "node --env-file-if-exists=.env --import tsx scripts/demo.ts",
+    "heartbeat": "node --env-file-if-exists=.env.relay --env-file-if-exists=.env.heartbeat --import tsx scripts/heartbeat.ts",
     "relay": "node --env-file-if-exists=.env.relay --import tsx scripts/relay.ts"
   },
   "dependencies": {
