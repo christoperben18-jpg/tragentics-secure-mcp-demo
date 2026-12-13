@@ -1,0 +1,12 @@
+services:
+  invoices:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      ENDPOINT_TOKEN: ${ENDPOINT_TOKEN:?Set ENDPOINT_TOKEN}
+      RATE_LIMIT: ${RATE_LIMIT:-60}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

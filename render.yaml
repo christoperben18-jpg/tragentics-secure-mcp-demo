@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: tragentics-invoice-mcp
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: "off"
+    envVars:
+      - key: HOST
+        value: "0.0.0.0"
+      - key: RATE_LIMIT
+        value: "60"
+      - key: ENDPOINT_TOKEN
+        sync: false
